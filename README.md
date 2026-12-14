@@ -1,0 +1,48 @@
+# gaiamock3+
+
+gaiamock3+ extends gaiamock to fit Gaia epoch astrometry of triples and higher-order multiples.
+
+**This is a very early beta.** Expect bugs and frequent updates. If you find a bug, please [open an issue](https://github.com/cheyanneshariat/gaiamock3plus-beta/issues). We welcome contributions via [pull requests](https://github.com/cheyanneshariat/gaiamock3plus-beta/pulls).
+
+If you’re using a coding agent, [point it here](AGENTS.md).
+
+## Start with a notebook
+
+Click either plot to read the notebook on GitHub. Both examples include the Gaia DR4 observations, code and fitted orbits. To run them locally, [install gaiamock3+](#install).
+
+| [resolved module](resolved.ipynb) | [unresolved module](unresolved.ipynb) |
+|:---:|:---:|
+| Fit an orbit in the presence of a nearby star | Test whether one Keplerian orbit explains the motion |
+| [![Centroid shifts from a neighbor](docs/pull.png)](resolved.ipynb) | [![Two astrometric orbits](docs/orbits.png)](unresolved.ipynb) |
+| Gaia DR4 5022377255197594752 | Gaia DR4 510247135595076224 |
+| Including the neighbor changes the period from 23 to 226 days. Spectroscopy gives 224 days. | The inner and outer periods are 45.58 and 635.45 days. |
+| Reduced χ² falls from 7.01 to 0.91. | Reduced χ² falls from 129.03 to 1.16. |
+
+## Install
+
+Use Python 3.12 and a C compiler. Install GSL with `brew install gsl` on macOS or `sudo apt install libgsl-dev` on Ubuntu.
+
+```sh
+git clone https://github.com/cheyanneshariat/gaiamock3plus-beta.git
+cd gaiamock3plus-beta
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install ".[tutorial]"
+python -m jupyter lab
+```
+
+In JupyterLab, open `resolved.ipynb` or `unresolved.ipynb`. Press **Shift+Enter** to step through the fit or choose **Run → Run All Cells**.
+
+## Fit your own star
+
+Copy the notebook and change the path in `Table.read`. Check the [input columns and error corrections](examples/README.md) before running the fit.
+
+[More examples and validation](docs/README.md)
+
+## License
+
+gaiamock3+ is distributed under the [GNU GPL v3 or later](LICENSE). See the [original gaiamock MIT license](LICENSE.gaiamock-MIT) and [third-party notices](THIRD_PARTY_NOTICES).
+
+## Citation
+
+If you use gaiamock3+, please cite **Shariat et al. (in prep.)** and [El-Badry et al. (2024)](https://arxiv.org/abs/2411.00088) for [gaiamock](https://github.com/kareemelbadry/gaiamock).

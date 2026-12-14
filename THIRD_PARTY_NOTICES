@@ -1,0 +1,103 @@
+gaiamock3+ licensing
+====================
+
+The combined software is distributed under the GNU General Public License,
+version 3 or (at your option) any later version. See LICENSE.
+The upstream gaiamock MIT notice is preserved in LICENSE.gaiamock-MIT.
+Third-party components retain their own notices. The software license
+does not relicense Gaia observations or other third-party data.
+
+gaiamock3+ builds its solver locally against the installed GNU Scientific
+Library (GSL). The upstream distribution notes below describe gaiamock's
+official wheels, not the source installation of gaiamock3+. In those notes
+COPYING corresponds to LICENSE here, and the original MIT notice is in
+LICENSE.gaiamock-MIT. The adapted solver is in
+src/gaiamock3plus/kepler_solve_astrometry.c.
+
+gaiamock release licensing
+=========================
+
+The gaiamock release distribution, including its GSL-linked binary library,
+is distributed under the GNU General Public License, version 3 or later.
+The full license is in COPYING.
+
+The original MIT notice for gaiamock-authored source is retained in LICENSE.
+Those source files remain available under that permissive license; the MIT
+notice does not replace the GPL terms applicable to the combined distribution.
+
+GNU Scientific Library (GSL)
+============================
+
+The official binary wheels bundle libgsl and libgslcblas from unmodified
+GNU GSL 2.8, built from the upstream source archive:
+
+  https://ftp.gnu.org/gnu/gsl/gsl-2.8.tar.gz
+  SHA256: 6a99eeed15632c6354895b1dd542ed5a855c0f15d9ad1326c6fe2b2c9e423190
+
+GSL is copyright its respective authors, as identified in the source files
+and AUTHORS in the upstream archive, and is licensed under GPL version 3
+or later. See https://www.gnu.org/software/gsl/ and COPYING.
+
+orvara (Kepler solver)
+======================
+
+The trig-free Kepler solver in src/gaiamock/kepler_solve_astrometry.c
+(kepler_orvara_table, kepler_cos_sin_orvara and helpers) is derived from
+orvara (https://github.com/t-brandt/orvara; orvara/calcEA.h and orbit.pyx,
+Brandt et al. 2021, AJ 162, 186), via its JAX port in harv
+(https://github.com/adrn/harv, src/harv/kepler/_kepler_solver.py).
+orvara is distributed under the following license:
+
+    BSD 3-Clause License
+
+    Copyright (c) 2021, Timothy Brandt, Trent Dupuy, Yiting Li, G. Mirek Brandt,
+    Yunlin Zeng, Daniel Michalik, and Virginia Raposo-Pulido.
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright notice, this
+      list of conditions and the following disclaimer.
+
+    * Redistributions in binary form must reproduce the above copyright notice,
+      this list of conditions and the following disclaimer in the documentation
+      and/or other materials provided with the distribution.
+
+    * Neither the name of the copyright holder nor the names of its
+      contributors may be used to endorse or promote products derived from
+      this software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+    DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+    FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+    DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+    SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+    CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+    OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Corresponding source and rebuilding
+===================================
+
+Each official wheel contains gaiamock/_sources/gaiamock-<version>-source.tar.gz.
+This archive includes the gaiamock Python and C sources, build configuration,
+release workflow, build scripts, license notices, and the complete, unmodified
+GSL 2.8 source archive (including its copyright notices and license).
+The source distribution also includes these files. No separate source request
+or download is necessary to obtain this source from the release artifacts.
+
+To rebuild, extract the corresponding-source archive and enter its directory:
+
+  export GSL_DIR=/tmp/gaiamock-gsl-2.8
+  bash tools/build_gsl.sh
+  python3 tools/prepare_release_sources.py
+  python3 -m pip install build
+  python3 -m build
+
+A C compiler, make, and the standard platform build tools are required.
+The release workflow and pyproject.toml document the platform settings and
+cibuildwheel repair steps used to bundle the shared libraries in official
+wheels. For the complete release process, see .github/workflows/wheels.yml.

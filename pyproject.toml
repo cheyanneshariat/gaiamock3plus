@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77.0.3", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gaiamock3plus"
+version = "1.0.0b2"
+description = "Fit Gaia astrometric orbits with resolved or unresolved companions"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE", "LICENSE.gaiamock-MIT", "THIRD_PARTY_NOTICES"]
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "astropy", "matplotlib", "healpy", "joblib"]
+
+[project.optional-dependencies]
+tutorial = ["jupyterlab", "ipykernel"]
+test = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+gaiamock3plus = ["*.c", "data/*", "data/*/*", "examples/*", "sample_fit/*.mplstyle", "sample_fit/tutorial_data/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
+[tool.setuptools.exclude-package-data]
+gaiamock3plus = ["data/epochast.dat"]

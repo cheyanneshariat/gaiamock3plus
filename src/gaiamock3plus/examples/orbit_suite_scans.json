@@ -1,0 +1,32 @@
+{
+  "north": {
+    "ra_deg": 120.0,
+    "dec_deg": 30.0,
+    "healpix64_ring": 12245,
+    "transits": 87,
+    "timespan_days": 1905.3966417657211,
+    "original_file": "healpix_64_12245.fits",
+    "original_sha256": "0c782d34252ae01fa1f9b9bd8058dfdeb91bb507daec772e9c98d51926f0ada2"
+  },
+  "south": {
+    "ra_deg": 80.0,
+    "dec_deg": -66.0,
+    "healpix64_ring": 47068,
+    "transits": 83,
+    "timespan_days": 1957.6096586026251,
+    "original_file": "healpix_64_47068.fits",
+    "original_sha256": "90f1ff679b452746965182056987f5ea29ba2edfb24f9e4f235ac82bef3102fe"
+  },
+  "sparse": {
+    "ra_deg": 200.0,
+    "dec_deg": 3.0,
+    "healpix64_ring": 23310,
+    "transits": 57,
+    "timespan_days": 1972.0756275057793,
+    "original_file": "healpix_64_23310.fits",
+    "original_sha256": "8bf78a4a511c11e31dcfd5932ef874906f3e0fed2689559e1c306738947cabd1"
+  },
+  "description": "GaiaMock cached forecast DR4 scan law, no measured target data",
+  "reference_epoch_jd_tcb": 2457936.875,
+  "csv_sha256": "405dad49c6ffe3098c6c244f0be584c2dd4fdd9f83ccb05c5ed8aaf73c47befd"
+}

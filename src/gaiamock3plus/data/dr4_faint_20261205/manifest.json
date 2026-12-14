@@ -1,0 +1,62 @@
+{
+  "release": "Gaia DR4",
+  "n_verified_sources": 6172,
+  "profiles": {
+    "wc1": {
+      "stage": "ac",
+      "nominal_samples": 18,
+      "gate": 0,
+      "fitted_bounds_G_nu_year": [
+        [
+          13.006066,
+          1.1788654,
+          2014.7752281839596
+        ],
+        [
+          18.230381,
+          1.7583055,
+          2020.0530966708995
+        ]
+      ],
+      "needs_explicit_ac_geometry": true,
+      "fresh_stars": 1504,
+      "fresh_windows": 379241
+    },
+    "wc2": {
+      "stage": "focal_plane",
+      "nominal_samples": 12,
+      "gate": 0,
+      "fitted_bounds_G_nu_year": [
+        [
+          13.874217,
+          1.1321238,
+          2014.7752533700782
+        ],
+        [
+          18.99973,
+          1.78972,
+          2020.0531299890217
+        ]
+      ],
+      "needs_explicit_ac_geometry": false,
+      "fresh_stars": 1009,
+      "fresh_windows": 211026
+    }
+  },
+  "sha256": {
+    "bright_al.npz": "0c174b7e543cf9183944cac87186aa4a3dd96858c46bbd03ba4a82d6716402a4",
+    "wc1.npz": "b14869631ded27832d8ae5b95497484bfa0f2b510fd620f9c38b267e7dc8b4fe",
+    "wc2.npz": "ceb167888d0933addf69fcddf4eb4e1e88dab744cd25e0ca88b3a4e56c2e82b1",
+    "wc1_faint_lsf.npz": "eb72e01a3d13b30a3b139cccfc2baee7fb04026e47157c0344d884c538fcb7b5",
+    "wc2_faint_lsf.npz": "adf6e4f6ca6ec0b2fb2f45cbd7e321bb9acff09f5c558499cfdb3c22042d0964",
+    "wc2_al_registration.npz": "1b2c32589cb063d4aeec192495875cd788d8d53ef5d873ed4d6cf018747f6658"
+  },
+  "wc2_al_registration": {
+    "method": "baseline_refit_time",
+    "training_stars": 987,
+    "development_stars": 227,
+    "error_calibration": "isolated_star_visit_halfwidth",
+    "enclosed_input_shape": "focal_plane",
+    "calibration_scope": "isolated ungated WC2 AF2–AF9"
+  }
+}

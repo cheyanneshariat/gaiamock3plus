@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use gaiamock3+, please cite Shariat et al. (in prep.) and El-Badry et al. (2024) for gaiamock."
+title: gaiamock3+
+type: software
+authors:
+  - family-names: Shariat
+    given-names: Cheyanne
+repository-code: https://github.com/cheyanneshariat/gaiamock3plus-beta
+license: GPL-3.0-or-later
+references:
+  - type: article
+    title: "A generative model for Gaia astrometric orbit catalogs: selection functions for binary stars, giant planets, and compact object companions"
+    authors:
+      - family-names: El-Badry
+        given-names: Kareem
+      - family-names: Lam
+        given-names: Casey
+      - family-names: Holl
+        given-names: Berry
+      - family-names: Halbwachs
+        given-names: Jean-Louis
+      - family-names: Rix
+        given-names: Hans-Walter
+      - family-names: Mazeh
+        given-names: Tsevi
+      - family-names: Shahaf
+        given-names: Sahar
+    year: 2024
+    url: https://arxiv.org/abs/2411.00088

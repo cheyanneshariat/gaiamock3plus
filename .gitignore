@@ -1,0 +1,12 @@
+__pycache__/
+*.so
+*.egg-info/
+.ipynb_checkpoints/
+.pytest_cache/
+.venv/
+build/
+dist/
+.DS_Store
+
+# Upstream ESA example. Its separate license is absent from this checkout.
+/src/gaiamock3plus/data/epochast.dat
