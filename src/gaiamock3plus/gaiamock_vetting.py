@@ -190,7 +190,7 @@ def alternate_pair(fit, others, tolerance=0.05):
 
 
 def vet_inner_orbit(data, fit, *, motion_order=1, p_min=1.0, p_max=1.0e4, chi2nu_max=3.0, n_folds=5,
-                    min_folds=4, c_funcs=None, options=None, jackknife=True):
+                    min_folds=4, c_funcs=None, options=None, jackknife=True, fold_transform=None):
     """Tests for the inner (shorter-period) orbit of `fit`, a two-signal OrbitFit on `data`.
 
     fit has two orbits (the longer one is held as the second signal) or one orbit plus trend terms set by
@@ -268,7 +268,11 @@ def vet_inner_orbit(data, fit, *, motion_order=1, p_min=1.0, p_max=1.0e4, chi2nu
         groups = visit_groups(data)
         recovered = 0
         for fold in range(n_folds):
-            part = _inner_search(_subset(data, groups % n_folds != fold), (p_min, hi), held, motion_order, c_funcs, options)
+            mask = groups % n_folds != fold
+            subset = _subset(data, mask)
+            if fold_transform is not None:
+                subset = fold_transform(subset, mask)
+            part = _inner_search(subset, (p_min, hi), held, motion_order, c_funcs, options)
             if part is None:
                 continue
             i = _inner_index(part, held)

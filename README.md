@@ -33,6 +33,8 @@ python -m jupyter lab
 
 Get started with the jupyter notebooks `resolved.ipynb` or `unresolved.ipynb`. 
 
+For a catalog search or a partially covered outer orbit, see [checking a second astrometric orbit](docs/unresolved.md).
+
 ## Fit your own star
 
 Copy the notebook and change the path in `Table.read`. Check the [input columns and error corrections](examples/README.md) before running the fit.
