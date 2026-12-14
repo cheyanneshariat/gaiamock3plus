@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: Shariat
     given-names: Cheyanne
-repository-code: https://github.com/cheyanneshariat/gaiamock3plus-beta
+repository-code: https://github.com/cheyanneshariat/gaiamock3plus
 license: GPL-3.0-or-later
 references:
   - type: article

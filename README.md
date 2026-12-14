@@ -2,7 +2,7 @@
 
 gaiamock3+ extends gaiamock to fit Gaia epoch astrometry of triples and higher-order multiples.
 
-**This is a very early beta.** Expect bugs and frequent updates. If you find a bug, please [open an issue](https://github.com/cheyanneshariat/gaiamock3plus-beta/issues). We welcome contributions via [pull requests](https://github.com/cheyanneshariat/gaiamock3plus-beta/pulls).
+**This is a very early beta.** Expect bugs and frequent updates. If you find a bug, please [open an issue](https://github.com/cheyanneshariat/gaiamock3plus/issues). We welcome contributions via [pull requests](https://github.com/cheyanneshariat/gaiamock3plus/pulls).
 
 If you’re using a coding agent, [point it here](AGENTS.md).
 
@@ -23,8 +23,8 @@ Click either plot to read the notebook on GitHub. Both examples include the Gaia
 Use Python 3.12 and a C compiler. Install GSL with `brew install gsl` on macOS or `sudo apt install libgsl-dev` on Ubuntu.
 
 ```sh
-git clone https://github.com/cheyanneshariat/gaiamock3plus-beta.git
-cd gaiamock3plus-beta
+git clone https://github.com/cheyanneshariat/gaiamock3plus.git
+cd gaiamock3plus
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[tutorial]"

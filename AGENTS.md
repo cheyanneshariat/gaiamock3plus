@@ -17,9 +17,9 @@ Start with the example closest to the science question.
 
 ## Report bugs and contribute
 
-For a [bug report](https://github.com/cheyanneshariat/gaiamock3plus-beta/issues), include the code revision, a minimal example, what you expected and what happened. Use public or simulated data.
+For a [bug report](https://github.com/cheyanneshariat/gaiamock3plus/issues), include the code revision, a minimal example, what you expected and what happened. Use public or simulated data.
 
-We welcome [pull requests](https://github.com/cheyanneshariat/gaiamock3plus-beta/pulls). For a bug fix, include a test that reproduces the problem. Get the user’s approval before submitting an issue or pull request.
+We welcome [pull requests](https://github.com/cheyanneshariat/gaiamock3plus/pulls). For a bug fix, include a test that reproduces the problem. Get the user’s approval before submitting an issue or pull request.
 
 Follow the [test instructions](docs/development.md). Run both notebooks from a fresh kernel after changing a fit. Check the saved plots, update affected numbers and report skipped tests. Keep private data and credentials out of commits.
 
