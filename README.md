@@ -31,7 +31,7 @@ python -m pip install ".[tutorial]"
 python -m jupyter lab
 ```
 
-In JupyterLab, open `resolved.ipynb` or `unresolved.ipynb`. Press **Shift+Enter** to step through the fit or choose **Run → Run All Cells**.
+Get started with the jupyter notebooks `resolved.ipynb` or `unresolved.ipynb`. 
 
 ## Fit your own star
 
