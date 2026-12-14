@@ -71,3 +71,43 @@ print(result["model"], result["red"], result["skipped"])
 Use signed AL separations in mas. The measured term is the single-source centroid minus the two-source primary centroid on the same window. The simulated term is the displacement measured on a noiseless two-source scene by a single-source fit. Missing template entries revert to the catalog estimate. The core term multiplies the catalog template by a Gaussian with width 150 mas in projected AL separation. Scales come from training visits only.
 
 The function keeps the original AL measurements and masks. It reports the simplest model within 10 BIC of the minimum, the original catalog comparison, and the no-orbit comparison. Model order zero denotes the orbital alternative. Orders one through three describe linear, accelerated and cubic motion without an orbit. This is an experimental comparison on a single component. Do not treat its BIC as a false-alarm probability. Independent predictions require image templates estimated without the held-out visits. Never pass raw companion-contaminated pixels as corrected positions.
+
+## Search standard DR4 transits
+
+Use `fit_dr4` for one star with formal transit errors. It fits the orbit and the neighbor’s effect on the measured position at each trial period. It also tests for a color-dependent offset between Gaia’s two telescopes.
+
+Install the [gaiamock revision used for this comparison](https://github.com/kareemelbadry/gaiamock/commit/203148372d6394588c9ae25aa9cb19416e0eb7bd) alongside gaiamock3+.
+
+```sh
+python -m pip install "git+https://github.com/kareemelbadry/gaiamock.git@203148372d6394588c9ae25aa9cb19416e0eb7bd"
+```
+
+Start with the standard Gaia epoch astrometry table `table` and the source’s Gaia catalog row `star` as a dictionary. Use the original integer IDs. The notebook’s blend example includes multipeak visits and uses a different error model.
+
+```python
+from gaiamock.dr4 import reduce_epoch_astrometry, perspective_inputs
+from gaiamock3plus.dr4 import fit_dr4
+
+g = star["phot_g_mean_mag"]
+ep = reduce_epoch_astrometry(table, gate4=g < 6)
+fit = fit_dr4(
+    ep["t_ast_yr"], ep["psi"], ep["plx_factor"], ep["ast_obs"],
+    ep["ast_err"], ep["transit_id"],
+    source_id=star["source_id"], g_mag=g, bp_rp=star.get("bp_rp"),
+    parallax_bias_mas=star.get("tentative_parallax_bias"),
+    perspective=perspective_inputs(star), gate4=g < 6,
+    pull_mas=a1.pull_mas,  # Use the same transits as in the geometry example
+)
+print(fit["period_days"], fit["a0_mas"], fit["reduced_chi2"])
+print(fit["neighbor_delta_bic"], fit["checks"])
+```
+
+Use the geometry example above to build `a1`. For a star without a measured neighbor, omit `pull_mas` and print only `fit["checks"]` on the last line. The neighbor comparison is available only for a nonzero shift. Positive `neighbor_delta_bic` favors the neighbor model on the same retained visits.
+
+Supply at least 20 single-peak transits spanning 12 visibility periods. The fit applies the empirical error scale once. It subtracts the parallax bias once when calculating the mass function. If the bias is missing, it uses the catalog median for similar stars and sets `bias_filled`. Pass `None` for missing values. A supplied zero disables the fallback.
+
+A fit has 12 parameters plus one for each fitted shift. The telescope term enters when the absolute field score reaches 4. Check `mask` for rejected observations in the original row order. The search extends to 10,000 days. It starts at 1 day for a corrected five-parameter parallax above 2 mas with significance above 5, and at 10 days otherwise.
+
+`screen_pass` marks candidates for inspection. Review fits with reduced χ² from 1.5 to 2 separately. Check the alternate period, scan window and parallax significance. For passing fits, `checks` reports how often the orbit predicts withheld visits better than the same model without an orbit. The four tests withhold each half of the time series and each half of the alternating visit groups. Check `split_fail` before interpreting `predict_wins`. Long periods get a posterior check. A mass function above one solar mass triggers a leave-one-group-out test.
+
+For two measured stars, use `fit_resolved_pair(a, b, standard_bp_rp=(color_a, color_b))`. This interface still expects **calibrated** errors. Sort each star by time and use TCB years from J2017.5. Each star gets a separate field test in each fit. A good fit alone cannot establish which star hosts an orbit or whether its companion is dark.

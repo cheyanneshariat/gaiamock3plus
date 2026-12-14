@@ -1151,13 +1151,13 @@ static double ws_orth(double* v, const double* Q, int nq, int n) {
 }
 
 /* Fill w for one source. Epoch `skip` (if >= 0) gets zero weight. */
-static _Thread_local const double *joint_T = NULL;
+static _Thread_local const double *joint_T = NULL, *joint_field = NULL;
 static void ws_build(AstfitWorkspace* w, double* t, double* psi, double* pf, double* y, double* err, int n, int reject, int skip) {
     w->n = n; w->reject = reject;
     w->t = t; w->psi = psi; w->pf = pf; w->y = y; w->err = err;
-    double* buf = (double*)malloc(sizeof(double) * (long)n * 16);
+    double* buf = (double*)malloc(sizeof(double) * (long)n * 17);
     w->a = buf; w->sw = buf + n; w->cw = buf + 2 * n; w->Q = buf + 3 * n;
-    w->r0 = buf + 9 * n; w->h0 = buf + 10 * n; w->Qo = buf + 11 * n; w->res = buf + 15 * n;
+    w->r0 = buf + 10 * n; w->h0 = buf + 11 * n; w->Qo = buf + 12 * n; w->res = buf + 16 * n;
     double tmin = t[0], tmax = t[0];
     for (int j = 0; j < n; j++) {
         double iw = (j == skip) ? 0.0 : 1.0 / err[j];
@@ -1170,7 +1170,7 @@ static void ws_build(AstfitWorkspace* w, double* t, double* psi, double* pf, dou
     }
     w->tspan = (tmax - tmin) * 365.25;
     int nq = 0;
-    for (int c = 0; c < 5 + (joint_T!=NULL); c++) {
+    for (int c = 0; c < 5 + (joint_T != NULL) + (joint_field != NULL); c++) {
         double* v = w->Q + (long)nq * n;
         for (int j = 0; j < n; j++) {
             switch (c) {
@@ -1178,7 +1178,8 @@ static void ws_build(AstfitWorkspace* w, double* t, double* psi, double* pf, dou
                 case 1: v[j] = t[j] * w->sw[j]; break;
                 case 2: v[j] = w->cw[j]; break;
                 case 3: v[j] = t[j] * w->cw[j]; break;
-                case 4: v[j] = (j == skip) ? 0.0 : pf[j] / err[j]; break; default: v[j] = (j == skip) ? 0.0 : joint_T[j] / err[j];
+                case 4: v[j] = (j == skip) ? 0.0 : pf[j] / err[j]; break;
+                default: v[j] = (j == skip) ? 0.0 : (c == 5 ? joint_T : joint_field)[j] / err[j];
             }
         }
         if (ws_orth(v, w->Q, nq, n) > 1e-10) {
@@ -1368,7 +1369,7 @@ static inline void kepler_cos_sin_orvara(const KeplerOrvaraTable* T, double Mi, 
 
 /* Everything one Schur-complement chi2 evaluation produces. B (4n) and r (n) are required; cE and sE (n each) may be
    NULL. The Levenberg-Marquardt normal equations (lm_state_normal) are computed from these. */
-typedef struct { int ok; double P, phi, e, beta[4], G[6][4], Lc[4][4]; double *cE, *sE, *B, *r; } SchurState;
+typedef struct { int ok; double P, phi, e, beta[4], G[7][4], Lc[4][4]; double *cE, *sE, *B, *r; } SchurState;
 
 /* The Schur-complement solve at (P, phi_p, ecc): fills s (orbital columns B, G = Q^T B, the Cholesky factor Lc of
    S = B^T B - G^T G, the coefficients beta, the residual r and, if s->cE is not NULL, cos E and sin E), and returns
@@ -1426,7 +1427,7 @@ static int ws_schur_solve(AstfitWorkspace* w, double P, double phi_p, double ecc
         beta[c] = v / Lc[c][c];
     }
     /* residual = r0 - (B - Q G) beta */
-    double gam[6] = {0};
+    double gam[7] = {0};
     for (int k = 0; k < nf; k++) gam[k] = G[k][0] * beta[0] + G[k][1] * beta[1] + G[k][2] * beta[2] + G[k][3] * beta[3];
     double chi2 = 0.0, rw = 0.0;
     int worst = 0;
@@ -1716,7 +1717,7 @@ static void grid_tables_init(void) {
 
 typedef struct {
     int n;
-    double *W;              /* 12 per epoch: Q_k sin(psi)/err (k < 5), Q_k cos(psi)/err, r0 sin(psi)/err, r0 cos(psi)/err */
+    double *W;              /* 16 per epoch: Q_k sin(psi)/err (k < 7), Q_k cos(psi)/err, r0 sin(psi)/err, r0 cos(psi)/err */
     double *s2, *sc, *c2;   /* sin^2(psi)/err^2, sin(psi) cos(psi)/err^2, cos^2(psi)/err^2 */
     double rr0;             /* |r0|^2 */
 } GridWorkspace;
@@ -1727,17 +1728,17 @@ static GridWorkspace* grid_workspace_create(AstfitWorkspace* w) {
     int n = w->n, nf = w->nfix;
     GridWorkspace* g = (GridWorkspace*)malloc(sizeof(GridWorkspace));
     g->n = n;
-    g->W = (double*)calloc((long)n * 17, sizeof(double));
-    g->s2 = g->W + 14 * n; g->sc = g->s2 + n; g->c2 = g->sc + n;
+    g->W = (double*)calloc((long)n * 19, sizeof(double));
+    g->s2 = g->W + 16 * n; g->sc = g->s2 + n; g->c2 = g->sc + n;
     g->rr0 = 0.0;
     for (int j = 0; j < n; j++) {
-        double* wj = g->W + 14 * j;
+        double* wj = g->W + 16 * j;
         for (int k = 0; k < nf; k++) {
             wj[k] = w->Q[(long)k * n + j] * w->sw[j];
-            wj[6 + k] = w->Q[(long)k * n + j] * w->cw[j];
+            wj[7 + k] = w->Q[(long)k * n + j] * w->cw[j];
         }
-        wj[12] = w->r0[j] * w->sw[j];
-        wj[13] = w->r0[j] * w->cw[j];
+        wj[14] = w->r0[j] * w->sw[j];
+        wj[15] = w->r0[j] * w->cw[j];
         g->s2[j] = w->sw[j] * w->sw[j]; g->sc[j] = w->sw[j] * w->cw[j]; g->c2[j] = w->cw[j] * w->cw[j];
         g->rr0 += w->r0[j] * w->r0[j];
     }
@@ -1751,7 +1752,7 @@ static void grid_workspace_free(GridWorkspace* g) {
 /* Approximate chi2 (no outlier rejection) at (P, phi_p, grid_e[ie]); NAN if the 4x4 system is degenerate. */
 static double grid_chi2_approx(GridWorkspace* g, AstfitWorkspace* w, double P, double phi_p, int ie) {
     int n = g->n;
-    double aX[14] = {0}, aY[14] = {0}, h[9] = {0};
+    double aX[16] = {0}, aY[16] = {0}, h[9] = {0};
     const double *xt = grid_X[ie], *yt = grid_Y[ie];
     double s = 1.0 / (2 * PI * P), o = -phi_p / (2 * PI);
     for (int j = 0; j < n; j++) {
@@ -1762,8 +1763,8 @@ static double grid_chi2_approx(GridWorkspace* g, AstfitWorkspace* w, double P, d
         if (k >= GRID_NT) k = GRID_NT - 1;
         double f = x - k;
         double X = xt[k] + f * (xt[k + 1] - xt[k]), Y = yt[k] + f * (yt[k + 1] - yt[k]);
-        const double* wj = g->W + 14 * j;
-        for (int m = 0; m < 14; m++) { aX[m] += X * wj[m]; aY[m] += Y * wj[m]; }
+        const double* wj = g->W + 16 * j;
+        for (int m = 0; m < 16; m++) { aX[m] += X * wj[m]; aY[m] += Y * wj[m]; }
         double XX = X * X, XY = X * Y, YY = Y * Y;
         h[0] += XX * g->s2[j]; h[1] += XY * g->s2[j]; h[2] += YY * g->s2[j];
         h[3] += XX * g->sc[j]; h[4] += XY * g->sc[j]; h[5] += YY * g->sc[j];
@@ -1771,14 +1772,14 @@ static double grid_chi2_approx(GridWorkspace* g, AstfitWorkspace* w, double P, d
     }
     /* orbital columns: 0 = X sin(psi), 1 = Y sin(psi), 2 = X cos(psi), 3 = Y cos(psi) (whitened) */
     double S[4][4] = {{h[0], h[1], h[3], h[4]}, {h[1], h[2], h[4], h[5]}, {h[3], h[4], h[6], h[7]}, {h[4], h[5], h[7], h[8]}};
-    double G[6][4], b[4] = {aX[12], aY[12], aX[13], aY[13]};
-    for (int k = 0; k < 6; k++) { G[k][0] = aX[k]; G[k][1] = aY[k]; G[k][2] = aX[6 + k]; G[k][3] = aY[6 + k]; }
+    double G[7][4], b[4] = {aX[14], aY[14], aX[15], aY[15]};
+    for (int k = 0; k < 7; k++) { G[k][0] = aX[k]; G[k][1] = aY[k]; G[k][2] = aX[7 + k]; G[k][3] = aY[7 + k]; }
     /* chi2 = |r0|^2 - b^T (S - G^T G)^-1 b, via Cholesky */
     double Lc[4][4], z[4], drop = 0.0;
     for (int c = 0; c < 4; c++) {
         for (int d = 0; d <= c; d++) {
             double v = S[c][d];
-            for (int k = 0; k < 6; k++) v -= G[k][c] * G[k][d];
+            for (int k = 0; k < 7; k++) v -= G[k][c] * G[k][d];
             for (int m = 0; m < d; m++) v -= Lc[c][m] * Lc[d][m];
             if (d == c) {
                 if (!(v > 1e-9 * S[c][c])) return NAN;
@@ -1940,7 +1941,7 @@ static int lm_state_normal(AstfitWorkspace* w, const SchurState* s, double A[3][
     int n = w->n, nf = w->nfix;
     double e = s->e, sq = sqrt(1 - e * e), iP = 1.0 / s->P, eosq = e / sq;
     const double* be = s->beta; const double* B = s->B;
-    double Qd[3][6] = {{0}}, Bd[3][4] = {{0}}, Dr[3][4] = {{0}}, dd[6] = {0};
+    double Qd[3][7] = {{0}}, Bd[3][4] = {{0}}, Dr[3][4] = {{0}}, dd[7] = {0};
     for (int j = 0; j < n; j++) {
         double cE = s->cE[j], sE = s->sE[j], D = 1.0 / (1 - e * cE);     /* D = dE/dM; dE/de = sin E * D */
         double sw = w->sw[j], cw = w->cw[j];
@@ -3827,6 +3828,18 @@ void gm3_joint_search(double*t,double*p,double*f,double*y,double*w,double*T,doub
  joint_T=T;
  astfit_v2_search(t,p,f,y,w,l,u,r,n,0,1,1,r+4);
  joint_T=NULL;
+}
+
+/* Two contiguous, length-n columns. An unused column is identically zero.
+   ws_build drops zero columns before forming the orbital projection. */
+void gm3_dr4_search(double *t, double *psi, double *pf, double *y, double *err,
+                    double *extra, double pmin, double pmax, double *result, int n) {
+    double lo[3] = {pmin, 0., 0.}, hi[3] = {pmax, 2*PI, .99};
+    joint_T = extra;
+    joint_field = extra + n;
+    astfit_v2_search(t, psi, pf, y, err, lo, hi, result, n, 0, 1, 1, result + 4);
+    joint_field = NULL;
+    joint_T = NULL;
 }
 
 /* Keep the original, explicitly requested dense search on the GSL objective. */

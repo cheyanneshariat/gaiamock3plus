@@ -14,6 +14,11 @@ COPYING corresponds to LICENSE here, and the original MIT notice is in
 LICENSE.gaiamock-MIT. The adapted solver is in
 src/gaiamock3plus/kepler_solve_astrometry.c.
 
+The long-period sampler in src/gaiamock3plus/_dr4_partial.py adapts
+gaiamock.dr4.long_period by Kareem El-Badry and contributors, revision
+203148372d6394588c9ae25aa9cb19416e0eb7bd. The changes allow simultaneous
+field and neighbor columns. The original notice is in LICENSE.gaiamock-MIT.
+
 gaiamock release licensing
 =========================
 

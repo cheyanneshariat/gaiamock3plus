@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from collections.abc import Mapping
 import numpy as np
 
-from gaiamock3plus.gaiamock_orbits import ALData, SearchOptions, _check_reference, fit_fixed, search_orbits
+from gaiamock3plus.gaiamock_orbits import ALData, SearchOptions, _check_reference, _reference_key, fit_fixed, search_orbits
 
 
 @dataclass(frozen=True)
@@ -104,10 +104,18 @@ def _predictive_score(data, fit, order, c_funcs):
                 log_scale=penalty, n=len(z))
 
 
-def _score(arr, ids, groups, keep, bounds, options, c_funcs, ref, orbit_motion_order):
+def _score(arr, ids, groups, keep, bounds, options, c_funcs, ref, orbit_motion_order, fields=None):
     t, psi, pf, y, err, pull, b = arr
     s, c = np.sin(psi), np.cos(psi)
     cols = dict(B_dra=b * s, B_ddec=b * c, B_pmra=b * t * s, B_pmdec=b * t * c)
+    scores = {}
+    if fields is not None:
+        from gaiamock.dr4.template import template_score
+        for j, (sid, T) in enumerate(zip(ids, fields)):
+            m = keep & (b == j)
+            scores[sid] = z = template_score(t[m], psi[m], pf[m], y[m], err[m], T[m])
+            if abs(z) >= 4:
+                cols[f"field_{sid}"] = T
     lights, power = {}, {}
     failures, fits = [], []
     designs = {}
@@ -185,6 +193,7 @@ def _score(arr, ids, groups, keep, bounds, options, c_funcs, ref, orbit_motion_o
                 designs[label] = d
     if not fits:
         return dict(
+            field_z=scores,
             prediction=None, null_prediction=None,
             selected_order=None,
             host_gain=None,
@@ -240,6 +249,7 @@ def _score(arr, ids, groups, keep, bounds, options, c_funcs, ref, orbit_motion_o
         prediction=_predictive_score(designs[label], winner, selected_order, c_funcs),
         null_prediction=(_predictive_score(designs[null_label], null, null_label[3], c_funcs)
                          if null is not None else None),
+        field_z=scores,
         selected_order=selected_order,
         host_gain=host_gain,
         null_fit=null,
@@ -263,12 +273,16 @@ def _score(arr, ids, groups, keep, bounds, options, c_funcs, ref, orbit_motion_o
 
 
 def fit_resolved_pair(
-    a, b, *, period_bounds=(10.0, 4000.0), options=None, c_funcs=None, orbit_motion_order=1
+    a, b, *, period_bounds=(10.0, 4000.0), options=None, c_funcs=None, orbit_motion_order=1, standard_bp_rp=None
 ):
     """Compare two parallaxes, light, acceleration and one orbit on either source.
 
     Rows in fits and masks are A followed by B in input order. Both held-out
     searches repeat model selection. Flags are review prompts, never detections.
+
+    For standard single-peak DR4 transits sorted by time, pass standard_bp_rp
+    as the two colors to test for a field offset separately on each star.
+    Use TCB years from J2017.5 and errors already scaled by k.
     """
     if isinstance(orbit_motion_order, bool) or orbit_motion_order not in (1, 2, 3, "all"):
         raise ValueError("orbit_motion_order must be 1, 2, 3 or all")
@@ -283,6 +297,23 @@ def fit_resolved_pair(
         raise ValueError("invalid period bounds")
     options = options or SearchOptions(backend="native", max_grid_size=6000, eccentricity_max=0.95)
     arr = np.vstack([np.hstack([x, y]), np.repeat([0.0, 1.0], [x.shape[1], y.shape[1]])])
+    fields = None
+    if standard_bp_rp is not None:
+        from gaiamock.dr4.template import field_template
+
+        if _reference_key(a.data.time_reference) != ("TCB", 2457936.875):
+            raise ValueError("DR4 field offsets require TCB years from J2017.5")
+        if len(standard_bp_rp) != 2:
+            raise ValueError("supply one color per component")
+        fields = []
+        for j, component in enumerate((a, b)):
+            t = component.data.t_ast_yr
+            if np.any(np.diff(t) < 0):
+                raise ValueError("sort the epochs and associated IDs first")
+            tid = np.array([_identifier(v) for v in component.transit_id], dtype=np.int64)
+            T = np.zeros(arr.shape[1])
+            T[arr[-1] == j] = field_template(t, tid, standard_bp_rp[j])
+            fields.append(T)
     g = _groups(arr[0])
     if g.max() < 4:
         raise ValueError("need at least five observing groups")
@@ -291,7 +322,7 @@ def fit_resolved_pair(
     flags = []
     for key, keep in splits.items():
         r = _score(
-            arr, ids, g, keep, period_bounds, options, c_funcs, a.data.time_reference, orbit_motion_order
+            arr, ids, g, keep, period_bounds, options, c_funcs, a.data.time_reference, orbit_motion_order, fields
         )
         result[key] = r
         if r["failures"]:
