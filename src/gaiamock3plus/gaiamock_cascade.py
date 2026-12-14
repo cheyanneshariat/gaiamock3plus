@@ -120,7 +120,8 @@ def fill_parallax_bias(G, bp_rp, bias, cells):
 
 def with_quartic(data):
     t = data.t_ast_yr
-    return replace(data, extra_columns={"quartic_east_mas_yr4": t ** 4 * np.sin(data.psi) / 24,
+    return replace(data, extra_columns={**(data.extra_columns or {}),
+                                        "quartic_east_mas_yr4": t ** 4 * np.sin(data.psi) / 24,
                                         "quartic_north_mas_yr4": t ** 4 * np.cos(data.psi) / 24})
 
 
@@ -228,20 +229,33 @@ def _predict_heldout(name, fit, full, train, c_funcs):
 
 
 def holdout_check(data, arrays, selected, scores, source_id=None, *, c_funcs=None, options=None,
-                  period_bounds=PERIOD_BOUNDS):
+                  period_bounds=PERIOD_BOUNDS, template=None, fold=2, repair=False):
     """Withhold every fifth visit group (gaps > 0.5 d), refit all models on the rest and score predictions.
     Passes when the training data select the same extended model with periods within 10%."""
+    from .unresolved import _select
     group = np.cumsum(np.r_[0, np.diff(data.t_ast_yr) * 365.25 > 0.5])
-    train = group % 5 != 2
-    trained = ALData(*(v[train] for v in arrays), time_reference=CLOCK)
+    train = group % 5 != fold
+    if train.all() or not train.any():
+        raise ValueError("empty training or prediction split")
+    data, selection = _select(data, template, train)
+    columns = {name: values[train] for name, values in (data.extra_columns or {}).items()}
+    trained = ALData(*(v[train] for v in arrays), time_reference=CLOCK, extra_columns=columns or None)
     rec = fit_models(trained, source_id, c_funcs=c_funcs, options=options, period_bounds=period_bounds)
+    if repair:
+        repair_models(trained, rec, c_funcs=c_funcs, options=options, period_bounds=period_bounds)
     alt, win = best(SIMPLER, rec), best(EXTRA, rec)
     loss = {k: _predict_heldout(k, rec[k]["fit"], data, train, c_funcs)
             for k in dict.fromkeys((alt, "one_orbit", win, selected)) if k in rec and valid(rec[k]["fit"])}
     p_full, p_train = scores[selected]["periods"], describe(rec[win]["fit"])["periods"]
     match = len(p_full) == len(p_train) and bool(np.all(abs(np.sort(p_train) / np.sort(p_full) - 1) < 0.10))
-    return dict(alternative=alt, winner=win, loss=loss, same_model=selected == win, periods_match=match,
-                passed=bool(selected == win and match))
+    result = dict(alternative=alt, winner=win, loss=loss, same_model=selected == win, periods_match=match,
+                  passed=bool(selected == win and match))
+    if repair or template is not None:
+        extended, simple = loss.get(selected), loss.get(alt)
+        delta = simple["chi2"] - extended["chi2"] if simple and extended else None
+        result.update(fold=fold, calibration=selection, training_periods=sorted(p_train),
+                      prediction_delta_chi2=delta)
+    return result
 
 
 # ----------------------------------------------------------------------------------------------- outer mass
@@ -601,14 +615,19 @@ def compare_periods(P, P_ref, tolerance=0.10):
 
 def run_cascade(epoch, *, k=1.0, source_id=None, G=np.nan, parallax_bias=0.0, c_funcs=None, fine=True,
                 period_bounds=PERIOD_BOUNDS, options=None, holdout=True, outer=True, vet=True, confirmed_by=None,
-                sampler=None, return_fits=False):
+                sampler=None, return_fits=False, template=None, supplementary=False, all_folds=False):
     """Run the cascade on one star. epoch: dict of KEYS arrays (AL positions and formal errors in mas, t in years
     from the DR4 reference epoch). k multiplies the errors. G and parallax_bias (mas, subtracted) enter the
-    outer-mass stage. Set return_fits=True to retain predictions for plotting. By default returns a JSON-ready dict; exceptions inside optional stages are recorded, not raised."""
+    outer-mass stage. Optional template values (mas) follow the input order. With a template,
+    the conditional outer-mass stage is disabled. Use sample_two_orbits instead.
+    supplementary extends holdout checks up to reduced chi-square 2 without changing the
+    primary cut. all_folds repeats training with orbit repair on all five visit splits.
+    Set return_fits=True to retain predictions for plotting. By default returns a JSON-ready dict; exceptions inside optional stages are recorded, not raised."""
     from gaiamock3plus.gaiamock import read_in_C_functions
     c_funcs = c_funcs if c_funcs is not None else read_in_C_functions()
     options = options if options is not None else search_options(fine)
-    data, arrays = epoch_data(epoch, k)
+    from .unresolved import _prepare, _select, COLUMN
+    data, arrays, template, calibration = _prepare(epoch, k, template)
     record = fit_models(data, source_id, c_funcs=c_funcs, options=options, period_bounds=period_bounds)
     repair = repair_models(data, record, c_funcs=c_funcs, options=options, period_bounds=period_bounds)
     scores = {name: model_stats(name, model) for name, model in record.items()}
@@ -623,17 +642,35 @@ def run_cascade(epoch, *, k=1.0, source_id=None, G=np.nan, parallax_bias=0.0, c_
         out["fits"] = {name: entry["fit"] for name, entry in record.items()}
     two_signal = higher in TWO_SIGNAL and gain > DBIC_TWO_SIGNAL
     out["two_signal"] = bool(two_signal)
-    if holdout and screen and gain > 0 and scores[higher]["chi2"] < scores["one_orbit"]["chi2"]:
-        try:
-            out["holdout"] = holdout_check(data, arrays, higher, scores, source_id, c_funcs=c_funcs, options=options,
-                                           period_bounds=period_bounds)
-        except Exception as exc:
-            out["holdout"] = dict(status="holdout_error", reason=repr(exc)[:300])
+    if calibration is not None:
+        out["calibration"] = calibration
+        for name, score in scores.items():
+            if score is not None:
+                score[COLUMN] = record[name]["fit"].parameters.get(COLUMN)
+    review = (b5 > SCREEN_CHI2NU[0] and b12 > SCREEN_CHI2NU[1]
+              and SCREEN_CHI2NU[2] <= scores[higher]["reduced_chi2"] < 2)
+    if supplementary:
+        out["supplementary"] = bool(review)
+    if holdout and (screen or (supplementary and review)) and gain > 0 and scores[higher]["chi2"] < scores["one_orbit"]["chi2"]:
+        checks = []
+        for fold in (range(5) if all_folds else [2]):
+            try:
+                check = holdout_check(data, arrays, higher, scores, source_id, c_funcs=c_funcs, options=options,
+                                      period_bounds=period_bounds, template=template, fold=fold,
+                                      repair=all_folds or template is not None)
+            except Exception as exc:
+                check = dict(status="holdout_error", fold=fold, reason=repr(exc)[:300])
+            checks.append(check)
+        out["holdout"] = checks[2 if all_folds else 0]
+        if all_folds:
+            out["folds"] = checks
     if not two_signal:
         out["keep"] = dict(keep=False, tier="rejected", reasons=["not_two_signal"])
         return out
     fit = record[higher]["fit"]
-    if outer:
+    if outer and template is not None:
+        out["outer"] = dict(outer_status="requires_joint_sampling")
+    elif outer:
         try:
             out["outer"] = outer_stage(data, fit, G=G, parallax_bias=parallax_bias, c_funcs=c_funcs, options=options,
                                        seed=int(source_id) if str(source_id).isdigit() else 0, **(sampler or {}))
@@ -643,7 +680,9 @@ def run_cascade(epoch, *, k=1.0, source_id=None, G=np.nan, parallax_bias=0.0, c_
         try:
             v = vet_inner_orbit(with_quartic(data) if higher.endswith("quartic") else data, fit,
                                 motion_order=MOTION_ORDER[higher], p_min=period_bounds[0], p_max=period_bounds[1],
-                                chi2nu_max=3.0, c_funcs=c_funcs, options=options)
+                                chi2nu_max=3.0, c_funcs=c_funcs, options=options,
+                                fold_transform=None if template is None else
+                                lambda subset, mask: _select(subset, template[mask])[0])
             alt = (repair.get(higher) or {}).get("chi2_alt_pair")
             v["dchi2_alt_pair"] = float(alt) - float(fit.chi2_al) if alt is not None else None
             v["P_alt_pair"] = (repair.get(higher) or {}).get("P_alt_pair")

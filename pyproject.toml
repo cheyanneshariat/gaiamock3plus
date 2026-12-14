@@ -15,6 +15,7 @@ dependencies = ["numpy", "scipy", "astropy", "matplotlib", "healpy", "joblib"]
 [project.optional-dependencies]
 tutorial = ["jupyterlab", "ipykernel"]
 test = ["pytest"]
+posterior = ["emcee>=3"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

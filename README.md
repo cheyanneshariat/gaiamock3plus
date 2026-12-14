@@ -33,6 +33,8 @@ python -m jupyter lab
 
 In JupyterLab, open `resolved.ipynb` or `unresolved.ipynb`. Press **Shift+Enter** to step through the fit or choose **Run → Run All Cells**.
 
+For a catalog search or a partially covered outer orbit, see [checking a second astrometric orbit](docs/unresolved.md).
+
 ## Fit your own star
 
 Copy the notebook and change the path in `Table.read`. Check the [input columns and error corrections](examples/README.md) before running the fit.
