@@ -111,3 +111,7 @@ A fit has 12 parameters plus one for each fitted shift. The telescope term enter
 `screen_pass` marks candidates for inspection. Review fits with reduced χ² from 1.5 to 2 separately. Check the alternate period, scan window and parallax significance. For passing fits, `checks` reports how often the orbit predicts withheld visits better than the same model without an orbit. The four tests withhold each half of the time series and each half of the alternating visit groups. Check `split_fail` before interpreting `predict_wins`. Long periods get a posterior check. A mass function above one solar mass triggers a leave-one-group-out test.
 
 For two measured stars, use `fit_resolved_pair(a, b, standard_bp_rp=(color_a, color_b))`. This interface still expects **calibrated** errors. Sort each star by time and use TCB years from J2017.5. Each star gets a separate field test in each fit. A good fit alone cannot establish which star hosts an orbit or whether its companion is dark.
+
+## Follow up competing periods
+
+[Refit period alternatives and compare withheld visits](companion_diagnostics.md) before interpreting a companion mass.

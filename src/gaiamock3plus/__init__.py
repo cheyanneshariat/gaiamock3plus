@@ -458,3 +458,4 @@ def _fit_sample_rv(windows, rv, period_bounds, options, c_funcs):
 from gaiamock3plus.gaiamock_cascade import run_cascade
 from gaiamock3plus.unresolved import screen_unresolved, template_score
 from gaiamock3plus.two_orbit_posterior import sample_two_orbits
+from gaiamock3plus.diagnostics import compare_periods, component_masses, pair_templates

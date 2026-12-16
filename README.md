@@ -35,6 +35,8 @@ Get started with the jupyter notebooks `resolved.ipynb` or `unresolved.ipynb`.
 
 For a catalog search or a partially covered outer orbit, see [checking a second astrometric orbit](docs/unresolved.md).
 
+[Compare competing periods](docs/companion_diagnostics.md) with acceleration, jerk or a measured neighbor. Check predictions on withheld visits and estimate component masses from joint RV fits.
+
 ## Fit your own star
 
 Copy the notebook and change the path in `Table.read`. Check the [input columns and error corrections](examples/README.md) before running the fit.
