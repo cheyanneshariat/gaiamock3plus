@@ -1,6 +1,8 @@
 # Fit a resolved pair (experimental)
 
-Use this interface for two separately measured sources. It searches for one photocenter orbit on either star. It does not establish that the pair is bound. It does not infer a companion mass. Treat the light correction and higher derivatives as experimental.
+For one set of epoch positions, [fit one star with a nearby companion](#fit-one-star-with-a-nearby-companion).
+
+Use the pair fit below for two separately measured sources. It searches for one photocenter orbit on either star. It does not establish that the pair is bound. It does not infer a companion mass. Treat the light correction and higher derivatives as experimental.
 
 ## Inputs
 
@@ -72,6 +74,42 @@ Use signed AL separations in mas. The measured term is the single-source centroi
 
 The function keeps the original AL measurements and masks. It reports the simplest model within 10 BIC of the minimum, the original catalog comparison, and the no-orbit comparison. Model order zero denotes the orbital alternative. Orders one through three describe linear, accelerated and cubic motion without an orbit. This is an experimental comparison on a single component. Do not treat its BIC as a false-alarm probability. Independent predictions require image templates estimated without the held-out visits. Never pass raw companion-contaminated pixels as corrected positions.
 
+## Fit one star with a nearby companion
+
+Gaia sees the pair from a different angle on each visit. Light from the neighbor can shift the measured position in either direction. Supply one predicted shift per transit. At every trial period, gaiamock3+ fits the orbit and **one scale factor** for all the shifts.
+
+[Install gaiamock3+](../README.md#install) and the [DR4 calibration](#search-standard-dr4-transits). From the repository root, try the [simulated example](../examples/neighbor_orbit.py).
+
+```sh
+python examples/neighbor_orbit.py
+```
+
+The simulation adds a 620-day orbit and a shift with scale 0.8. The fit recovers about 620 days and a scale of 0.78. Reduced χ² falls from 15.93 to 0.96 on the same 90 transits. Open `neighbor.png` to see the fitted shift and the remaining residuals. The simulation uses a simple function of scan angle to illustrate the fit.
+
+### Use your own shifts
+
+Use one row per standard single-peak transit. The CSV header is
+
+```csv
+transit_id,t_ast_yr,psi,plx_factor,ast_obs,ast_err,shift_mas
+```
+
+Use the [Gaia units](../examples/README.md) and the **formal** uncertainty in mas. Keep the measured position unchanged. For example, if you fit each CCD window with one star and then two, use the one-star center minus the target center in the two-star fit. Average the signed differences in mas within each transit. The script starts with these shifts. It does not fit CCD images.
+
+Replace the illustrative ID, G magnitude and BP−RP color with your values.
+
+```sh
+python examples/neighbor_orbit.py transits.csv --source-id 123 --g 15.0 --bp-rp 1.0
+```
+
+Pass `--bias-mas` if you have the catalog parallax bias. This example assumes G ≥ 6 and negligible perspective acceleration. For bright stars or appreciable perspective acceleration, use the [full call](#search-standard-dr4-transits).
+
+The left panel adds the fitted shift back to the final residual. The line shows the fitted scale. A few visits can determine the slope. Check those windows before interpreting a change in period or mass. The fit treats the shape of the shift as fixed.
+
+### Use a catalog neighbor
+
+You only need epoch astrometry for the target. Use the catalog to predict how the neighbor shifts the target at each scan angle. The [resolved notebook](../resolved.ipynb) shows a real example with multiple peaks and a different uncertainty model.
+
 ## Search standard DR4 transits
 
 Use `fit_dr4` for one star with formal transit errors. It fits the orbit and the neighbor’s effect on the measured position at each trial period. It also tests for a color-dependent offset between Gaia’s two telescopes.
@@ -82,27 +120,34 @@ Install the [gaiamock revision used for this comparison](https://github.com/kare
 python -m pip install "git+https://github.com/kareemelbadry/gaiamock.git@203148372d6394588c9ae25aa9cb19416e0eb7bd"
 ```
 
-Start with the standard Gaia epoch astrometry table `table` and the source’s Gaia catalog row `star` as a dictionary. Use the original integer IDs. The notebook’s blend example includes multipeak visits and uses a different error model.
+Start with the target’s standard Gaia epoch astrometry table `table` and its catalog row `star` as a dictionary. Use the original integer IDs. Supply the neighbor's offsets east and north at J2017.5 in mas and relative proper motions in mas/yr. Take neighbor minus target. Include cos δ in the east offset. Use the parallax difference in mas if known. Setting it to zero assumes equal parallaxes in the shift model.
 
 ```python
 from gaiamock.dr4 import reduce_epoch_astrometry, perspective_inputs
+from gaiamock3plus import ALData, resolved_pull
 from gaiamock3plus.dr4 import fit_dr4
 
 g = star["phot_g_mean_mag"]
 ep = reduce_epoch_astrometry(table, gate4=g < 6)
+data = ALData(ep["t_ast_yr"], ep["psi"], ep["plx_factor"], ep["ast_obs"], ep["ast_err"])
+shifts = resolved_pull(
+    data, ep["transit_id"], dra_mas=east, ddec_mas=north,
+    dpmra=mu_e, dpmdec=mu_n, g_mag=g, neighbor_g_mag=neighbor_g,
+    nu_eff=star.get("nu_eff_used_in_astrometry"), delta_parallax_mas=delta_plx,
+)
 fit = fit_dr4(
     ep["t_ast_yr"], ep["psi"], ep["plx_factor"], ep["ast_obs"],
     ep["ast_err"], ep["transit_id"],
     source_id=star["source_id"], g_mag=g, bp_rp=star.get("bp_rp"),
     parallax_bias_mas=star.get("tentative_parallax_bias"),
     perspective=perspective_inputs(star), gate4=g < 6,
-    pull_mas=a1.pull_mas,  # Use the same transits as in the geometry example
+    pull_mas=shifts,
 )
 print(fit["period_days"], fit["a0_mas"], fit["reduced_chi2"])
 print(fit["neighbor_delta_bic"], fit["checks"])
 ```
 
-Use the geometry example above to build `a1`. For a star without a measured neighbor, omit `pull_mas` and print only `fit["checks"]` on the last line. The neighbor comparison is available only for a nonzero shift. Positive `neighbor_delta_bic` favors the neighbor model on the same retained visits.
+If you measured the shifts yourself, replace the `resolved_pull` call with `shifts = dict(zip(ep["transit_id"], shift_mas))`. Match the order of the transits first. For a star without a measured neighbor, omit `pull_mas` and print only `fit["checks"]` on the last line. The neighbor comparison is available only for a nonzero shift. Positive `neighbor_delta_bic` favors the neighbor model on the same retained visits.
 
 Supply at least 20 single-peak transits spanning 12 visibility periods. The fit applies the empirical error scale once. It subtracts the parallax bias once when calculating the mass function. If the bias is missing, it uses the catalog median for similar stars and sets `bias_filled`. Pass `None` for missing values. A supplied zero disables the fallback.
 

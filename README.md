@@ -39,7 +39,7 @@ For a catalog search or a partially covered outer orbit, see [checking a second 
 
 Copy the notebook and change the path in `Table.read`. Check the [input columns and error corrections](examples/README.md) before running the fit.
 
-For standard single-peak Gaia DR4 transits, [fit the orbit, neighbor and telescope offset together](docs/resolved.md#search-standard-dr4-transits). This experimental fit uses the DR4 calibration from gaiamock.
+For single-peak Gaia DR4 transits, [fit an orbit with a nearby companion](docs/resolved.md#fit-one-star-with-a-nearby-companion). Try the simulated example or supply your own centroid shifts.
 
 [More examples and validation](docs/README.md)
 

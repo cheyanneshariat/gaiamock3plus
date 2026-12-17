@@ -123,3 +123,24 @@ def test_id_and_error_validation():
     kw["pull_mas"].pop(args[5][0])
     with pytest.raises(ValueError):
         fit_dr4(*args, **kw)
+
+
+def test_neighbor_example(tmp_path):
+    """Round-trip exact transit IDs and fit the example in shuffled order."""
+    from pathlib import Path
+    from runpy import run_path
+    from astropy.table import Table
+
+    example_path = Path(__file__).resolve().parents[1] / "examples" / "neighbor_orbit.py"
+    api = run_path(str(example_path))
+    table = api["simulated_star"]()[::-1]
+    path = tmp_path / "epochs.csv"
+    table.write(path, format="ascii.csv")
+    rows = Table.read(path, format="ascii.csv")
+    assert rows["transit_id"].dtype.kind in "iu"
+    np.testing.assert_array_equal(rows["transit_id"], table["transit_id"])
+    fit = api["fit_star"](rows, 123, 15.0, 1.0, 0.0)
+    assert fit["n_epochs"] == 90
+    assert abs(fit["period_days"] - 620) < 3
+    assert abs(fit["neighbor_amplitude"] - 0.8) < 0.05
+    assert fit["reduced_chi2"] < 1.5 < fit["ordinary_reduced_chi2"]
