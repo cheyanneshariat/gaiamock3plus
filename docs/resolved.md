@@ -74,6 +74,32 @@ Use signed AL separations in mas. The measured term is the single-source centroi
 
 The function keeps the original AL measurements and masks. It reports the simplest model within 10 BIC of the minimum, the original catalog comparison, and the no-orbit comparison. Model order zero denotes the orbital alternative. Orders one through three describe linear, accelerated and cubic motion without an orbit. This is an experimental comparison on a single component. Do not treat its BIC as a false-alarm probability. Independent predictions require image templates estimated without the held-out visits. Never pass raw companion-contaminated pixels as corrected positions.
 
+## Start with two Gaia DR4 IDs
+
+You need the **target's epoch astrometry**. Epoch photometry alone gives brightness over time. You only need catalog information for the neighbor.
+
+[Install gaiamock3+](../README.md#install). From the repository root, install the DR4 calibration and archive client in the same environment.
+
+```sh
+python -m pip install astroquery "git+https://github.com/kareemelbadry/gaiamock.git@203148372d6394588c9ae25aa9cb19416e0eb7bd"
+```
+
+Replace `TARGET_ID` and `NEIGHBOR_ID` with the two DR4 source IDs. Put the star whose orbit you want first.
+
+```sh
+python examples/fit_neighbor.py TARGET_ID NEIGHBOR_ID
+```
+
+If you already have the target's standard Gaia `EPOCH_ASTROMETRY` VOTable, use
+
+```sh
+python examples/fit_neighbor.py TARGET_ID NEIGHBOR_ID --epochs epochs.xml
+```
+
+The [script](../examples/fit_neighbor.py) requests missing files from the ESA Gaia archive. This requires access to the DR4 products. For an offline fit, also supply `--catalog stars.csv` with both DR4 `gaia_source` rows. Keep the integer IDs intact. Both stars need `ra`, `dec`, `pmra`, `pmdec`, `parallax` and `phot_g_mean_mag`. Include the target's `bp_rp`, `tentative_parallax_bias`, effective wavenumber and radial velocity columns when available.
+
+Compare the two periods and reduced χ² values. Open `neighbor.png` to inspect the predicted shift and residuals. Both fits use the same retained single-peak visits. The shift comes from the catalog geometry. For a correction measured from CCD images, [supply your own shifts](#use-your-own-shifts).
+
 ## Fit one star with a nearby companion
 
 Gaia sees the pair from a different angle on each visit. Light from the neighbor can shift the measured position in either direction. Supply one predicted shift per transit. At every trial period, gaiamock3+ fits the orbit and **one scale factor** for all the shifts.

@@ -144,3 +144,20 @@ def test_neighbor_example(tmp_path):
     assert abs(fit["period_days"] - 620) < 3
     assert abs(fit["neighbor_amplitude"] - 0.8) < 0.05
     assert fit["reduced_chi2"] < 1.5 < fit["ordinary_reduced_chi2"]
+
+
+def test_neighbor_inputs(monkeypatch):
+    from pathlib import Path
+    from astropy.table import Table
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "examples"))
+    import fit_neighbor as example
+
+    target = 2**60 + 1
+    neighbor = target + 1
+    rows = Table(dict(source_id=[neighbor, target], ra=[1., 2.]))
+    assert example.catalog_row(rows, target)["ra"] == 2.
+    with pytest.raises(ValueError, match="EPOCH_ASTROMETRY"):
+        example.compare(rows, {"source_id": target}, {"source_id": neighbor})
+    with pytest.raises(ValueError, match="exact"):
+        example.select_source(Table(dict(source_id=[float(target)])), target)
