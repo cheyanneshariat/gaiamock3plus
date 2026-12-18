@@ -18,6 +18,8 @@ Click either plot to read the notebook on GitHub. Both examples include the Gaia
 | Including the neighbor changes the period from 23 to 226 days. Spectroscopy gives 224 days. | The inner and outer periods are 45.58 and 635.45 days. |
 | Reduced χ² falls from 7.01 to 0.91. | Reduced χ² falls from 129.03 to 1.16. |
 
+[Spectroscopic triple](spectroscopic_triple.ipynb) fits the outer orbit of a double-lined binary using Gaia astrometry and paired radial velocities.
+
 ## Install
 
 Use Python 3.12 and a C compiler. Install GSL with `brew install gsl` on macOS or `sudo apt install libgsl-dev` on Ubuntu.
