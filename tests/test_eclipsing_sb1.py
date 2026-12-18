@@ -56,3 +56,22 @@ def test_reject_inconsistent_inputs():
         fit_eclipsing_sb1(al, timing, dict(rv, contamination_status="blended"))
     with pytest.raises(ValueError, match="outer period"):
         fit_eclipsing_sb1(al, timing, rv, period_bounds=(1., 2000.))
+
+
+def test_plot_joint(tmp_path):
+    import matplotlib.pyplot as plt
+    from gaiamock3plus import plot_eclipsing_sb1
+    al, timing, rv = example(.003)
+    fit = fit_eclipsing_sb1(al, timing, rv, quadratic_ephemeris=True)
+    best = fit["best"]
+    assert sum(best["effective_dof"].values()) == pytest.approx(best["degrees_of_freedom"])
+    assert best["reduced_chi2"] == pytest.approx(best["chi2"]/best["degrees_of_freedom"])
+    output = tmp_path / "joint.pdf"
+    fig = plot_eclipsing_sb1(fit, n_refits=2, output=output)
+    assert output.read_bytes().startswith(b"%PDF")
+    ax = next(a for a in fig.axes if a.get_title().startswith("RV residuals"))
+    np.testing.assert_allclose(ax.containers[0].lines[0].get_ydata(),
+                               rv["rv_kms"]-fit["best"]["predicted_rv_kms"], atol=1e-7)
+    plt.close(fig)
+    with pytest.raises(ValueError, match="one label"):
+        plot_eclipsing_sb1(fit, timing_labels=["one"])

@@ -67,3 +67,37 @@ the period but do not impose a conjunction geometry. Apsidal motion, eclipse
 distortions, blended lines and dynamical timing variations can bias the result.
 The output is a local solution. A boundary fit, a competing period or a partial
 outer arc warrants a wider search and prediction tests on withheld visits.
+
+### Plot the joint fit
+
+```python
+fig = gm.plot_eclipsing_sb1(result, output="joint_orbit.pdf")
+```
+
+Use the result returned by `gm.fit_eclipsing_sb1`. To add a light curve,
+pass `photometry={"t_day": t, "g_mag": g}` on the same clock as the fit.
+Optional `model_phase` and `model_mag` give a curve folded from −0.25 to
+0.75 with the primary eclipse at zero. The plot does not fit the light curve.
+Use `timing_labels` for one survey name per eclipse. Pass `excluded_rv` with
+the same time, velocity, error and instrument columns as the fitted RVs
+to show rejected visits as open red circles.
+
+The black points on the sky place each along-scan measurement on the
+fitted orbit. The other coordinate comes from the model. Each RV panel
+subtracts the fitted instrument offset and the indicated orbital motion.
+The timing panel removes the fitted ephemeris. Gray and colored draws
+show local Gaussian refits near the selected solution. They can miss other
+periods. Set `n_refits=0` to skip them.
+
+For the color–magnitude diagram pass `cmd={"bp_rp": color, "g_mag": g_mean}`.
+The plot subtracts `parallax_bias_mas` from the fitted parallax.
+With an assumed total binary mass `inner_mass_msun`, the plot estimates
+the tertiary mass separately from timing and from the photocenter orbit.
+The latter assumes zero tertiary light. Both use the same fitted orbit.
+
+The header gives reduced χ² for the entire fit. Each residual panel uses
+the number of observations in that dataset minus its share of the fitted
+parameters. The share is the sum of the diagonal entries of the local
+linear projection matrix for those observations. The instrument offsets
+and two linear velocity coefficients count entirely toward the RVs.
+These local estimates can be unreliable at parameter bounds.

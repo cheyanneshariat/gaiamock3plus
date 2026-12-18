@@ -1,4 +1,6 @@
 """Joint outer orbit with eclipse timings and one component's velocities."""
+from copy import deepcopy
+
 import numpy as np
 from scipy.optimize import least_squares
 
@@ -27,9 +29,7 @@ def fit_eclipsing_sb1(astrometry, eclipse_times, rv, *, period_bounds=(30., 1000
         raise ValueError("declare a common time reference")
     et._check_reference(reference, eclipse_times.time_reference)
     velocities = validate_rvs(rv, reference, rv.get("jitter_kms", 0.))
-    t, y = velocities["t_day"], velocities["rv_kms"]
-    offsets = np.eye(len(velocities["labels"]))[velocities["inverse"]]
-    if len(t) <= offsets.shape[1] + 4:
+    if len(velocities["t_day"]) <= len(velocities["labels"]) + 4:
         raise ValueError("too few velocities for the inner orbit and instrument offsets")
     if period_bounds[0] <= eclipse_times.reference_period_days:
         raise ValueError("outer period bounds must exceed the inner period")
@@ -38,7 +38,47 @@ def fit_eclipsing_sb1(astrometry, eclipse_times, rv, *, period_bounds=(30., 1000
         astrometry, eclipse_times, period_bounds=period_bounds, c_funcs=data.c_funcs,
         quadratic_ephemeris=quadratic_ephemeris, eccentricity_max=eccentricity_max,
         max_nfev=max_nfev)
-    seed = initial["best"]
+    evaluate, start, lower, upper = _problem(data, velocities, initial["best"],
+                                              period_bounds, eccentricity_max)
+    trials = [least_squares(evaluate, np.r_[start, phase, .1*eccentricity_max],
+                            bounds=(lower, upper), x_scale="jac", max_nfev=max_nfev)
+              for phase in (0., .25, .5, .75)]
+    converged = [trial for trial in trials if trial.success and np.isfinite(trial.cost)]
+    if not converged:
+        raise RuntimeError("no converged joint SB1 fit")
+    best = min(converged, key=lambda trial: trial.cost)
+    fit = evaluate(best.x, report=True)
+    fit["degrees_of_freedom"] = fit["n_obs"] - fit["n_parameters"]
+    if fit["degrees_of_freedom"] <= 0:
+        raise ValueError("joint fit has no residual degrees of freedom")
+    fit["reduced_chi2"] = fit["chi2"]/fit["degrees_of_freedom"]
+    # Linearize at the predicted data so RV profiling projects out the
+    # instrument offsets and two orbital coefficients exactly.
+    jac = least_squares(evaluate, best.x, kwargs={"noise": best.fun}, bounds=(lower, upper),
+                        max_nfev=1).jac
+    u, singular, _ = np.linalg.svd(jac, full_matrices=False)
+    dof = {}
+    for key, rows in dict(data.rows, rv=slice(data.n, None)).items():
+        nu = len(u[rows]) - np.sum(u[rows]**2)
+        if key == "rv":
+            nu -= fit["n_parameters"] - len(best.x)
+        valid = nu > 1.e-8 and singular[-1] > singular[0]*max(jac.shape)*np.finfo(float).eps
+        dof[key] = float(nu) if valid else np.nan
+        fit["reduced_chi2_"+key] = fit["chi2_"+key]/dof[key]
+    fit["effective_dof"] = dof
+    fit["bic"] = fit["chi2"] + fit["n_parameters"]*np.log(fit["n_obs"])
+    fit["boundary"] = bool(np.any(best.active_mask))
+    observations = dict(al=astrometry, times=eclipse_times, velocities=velocities)
+    return dict(best=fit, astrometry_timing=initial, converged_starts=len(converged),
+                observations=deepcopy(observations), solution=best.x.copy(),
+                settings=dict(period_bounds=tuple(period_bounds), eccentricity_max=eccentricity_max,
+                              quadratic_ephemeris=quadratic_ephemeris, max_nfev=max_nfev))
+
+
+def _problem(data, velocities, seed, period_bounds, eccentricity_max):
+    eclipse_times = data.etv
+    t, y = velocities["t_day"], velocities["rv_kms"]
+    offsets = np.eye(len(velocities["labels"]))[velocities["inverse"]]
     names = seed["names"]
     start = np.array([seed["parameters"][key] for key in names])
     lower, upper = np.full(len(start)+2, -np.inf), np.full(len(start)+2, np.inf)
@@ -52,7 +92,7 @@ def fit_eclipsing_sb1(astrometry, eclipse_times, rv, *, period_bounds=(30., 1000
     lower[ip], upper[ip] = -.25*p0*86400., .25*p0*86400.
     origin = eclipse_times.reference_epoch_days
 
-    def evaluate(x, report=False):
+    def evaluate(x, report=False, noise=None):
         period = np.exp(x[0])
         orbit = Orbit(period, x[1], period*x[2])
         design, columns = data.orbit_columns(orbit, x[3], x[4])
@@ -78,8 +118,12 @@ def fit_eclipsing_sb1(astrometry, eclipse_times, rv, *, period_bounds=(30., 1000
         basis = np.column_stack((offsets, xx/radius + x[-1], yy/radius))
         matrix = whiten_rvs(basis, velocities)
         rhs = whiten_rvs(y-systemic, velocities)
+        if noise is not None:
+            rhs = rhs + noise[data.n:]
         coef, _, rank, _ = np.linalg.lstsq(matrix, rhs, rcond=None)
         residual = np.r_[(pred-data.y)/data.sigma, matrix@coef-rhs]
+        if noise is not None:
+            residual[:data.n] -= noise[:data.n]
         if not report:
             return residual
         if rank < basis.shape[1] or np.linalg.matrix_rank(design) < len(columns):
@@ -98,17 +142,4 @@ def fit_eclipsing_sb1(astrometry, eclipse_times, rv, *, period_bounds=(30., 1000
                     chi2=float(residual@residual), n_obs=len(residual),
                     n_parameters=len(x)+len(coef))
 
-    trials = [least_squares(evaluate, np.r_[start, phase, .1*eccentricity_max],
-                            bounds=(lower, upper), x_scale="jac", max_nfev=max_nfev)
-              for phase in (0., .25, .5, .75)]
-    converged = [trial for trial in trials if trial.success and np.isfinite(trial.cost)]
-    if not converged:
-        raise RuntimeError("no converged joint SB1 fit")
-    best = min(converged, key=lambda trial: trial.cost)
-    fit = evaluate(best.x, report=True)
-    fit["degrees_of_freedom"] = fit["n_obs"] - fit["n_parameters"]
-    if fit["degrees_of_freedom"] <= 0:
-        raise ValueError("joint fit has no residual degrees of freedom")
-    fit["bic"] = fit["chi2"] + fit["n_parameters"]*np.log(fit["n_obs"])
-    fit["boundary"] = bool(np.any(best.active_mask))
-    return dict(best=fit, astrometry_timing=initial, converged_starts=len(converged))
+    return evaluate, start, lower, upper

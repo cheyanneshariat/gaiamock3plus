@@ -459,3 +459,4 @@ from gaiamock3plus.gaiamock_cascade import run_cascade
 from gaiamock3plus.unresolved import screen_unresolved, template_score
 from gaiamock3plus.two_orbit_posterior import sample_two_orbits
 from gaiamock3plus.eclipsing_sb1 import fit_eclipsing_sb1
+from gaiamock3plus.eclipse_plot import plot_eclipsing_sb1
