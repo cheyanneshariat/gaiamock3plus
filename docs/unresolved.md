@@ -56,3 +56,5 @@ Orbit 1 is the inner orbit. Orbit 2 is the outer orbit. The sampler assumes the 
 Two local ensembles of 24 walkers start near the same fitted solution. The default is 3,200 steps with 400 discarded. The returned samples retain every tenth step. Review chains shorter than 20 estimated autocorrelation times, ensemble median shifts larger than 0.3 times the 16th–84th percentile half-width, or an outer photocenter amplitude below three such half-widths. The summary flags these as `short_chains`, `ensemble_disagreement` and `weak_outer_axis`.
 
 The fraction of draws above 10,000 days is `joint_outside`. For short arcs it can depend strongly on the priors. Vary `outer_max` and `axis_scale` and check alternative periods and polynomial trends. Local sampling can miss other solutions. No dynamical stability, mass or luminosity constraint is imposed.
+
+For an eclipsing SB1 with individual stellar velocities, see [fitting both orbits with eclipse timings](eclipsing_sb1.md).
