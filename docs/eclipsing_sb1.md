@@ -101,3 +101,6 @@ parameters. The share is the sum of the diagonal entries of the local
 linear projection matrix for those observations. The instrument offsets
 and two linear velocity coefficients count entirely toward the RVs.
 These local estimates can be unreliable at parameter bounds.
+
+On the sky, the blue curve is the best joint fit. The gray curves come
+from the joint refits. Only the parameter panels compare with astrometry alone.

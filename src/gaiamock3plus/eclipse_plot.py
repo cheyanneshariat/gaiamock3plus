@@ -65,7 +65,7 @@ def _refits(result, data, count, seed):
             return None
         A, B, F, G = b[-4:]
         axis = (np.hypot(A+G, B-F) + np.hypot(A-G, B+F))/2
-        return sol.x, prediction, (np.exp(sol.x[0]), sol.x[1], axis, b[4], orbit_from_solution(sol.x), b[-4:])
+        return sol.x, prediction, (np.exp(sol.x[0]), sol.x[1], axis, b[4])
 
     ast = sky_fit(x[:3], al.ast_obs)
     sky, joint = [], []
@@ -183,9 +183,8 @@ def _draw(fig, axes, fit, data, rv, labels, excluded, phot, cmd, sid, bias, mass
     year_label = f"Year ({ref['time_scale']})"
     t = data.al_t
     phase = np.linspace(0., 1., 401)
-    for _, _, _, _, trial, (A, B, F, G) in sky[:42]:
-        X, Y, _ = _native_basis(phase*trial.period_days, trial, lib)
-        orbit.plot(B*X+G*Y, A*X+F*Y, color=".84", lw=.65)
+    for draw in joint[:42]:
+        orbit.plot(*_sky(draw, phase*draw[0].period_days, lib), color=".84", lw=.65)
     xb, yb = _sky(elements, phase*P, lib)
     orbit.plot(xb, yb, color=BLUE, lw=2)
     east, north = _sky(elements, t, lib)
@@ -239,7 +238,7 @@ def _draw(fig, axes, fit, data, rv, labels, excluded, phot, cmd, sid, bias, mass
         if not group:
             continue
         rows = [(o.period_days, o.eccentricity, np.hypot(x, y), par)
-                for o, _, _, x, y, _, par in group] if is_joint else [r[:4] for r in group]
+                for o, _, _, x, y, _, par in group] if is_joint else group
         periods, ecc, axis, parallax = np.asarray(rows).T
         style = dict(s=4, rasterized=True, edgecolors="none")
         if pi > 0:
